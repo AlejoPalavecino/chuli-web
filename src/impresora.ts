@@ -1,4 +1,7 @@
-// Imprime en papel continuo cómo encara Chuli cada tipo de pedido.
+// Imprime en papel continuo cómo encara Chuli cada tipo de pedido. Con 3D la
+// hoja la dibuja la escena; acá queda el texto para lectores y sin 3D.
+import type { Fila } from "./papel";
+
 interface Pedido { boton: string; pedido: string; ruta: string; pasos: string[]; entrega: string; frena: string }
 
 const PEDIDOS: Pedido[] = [
@@ -16,41 +19,39 @@ const PEDIDOS: Pedido[] = [
     entrega: "La pantalla funcionando y lo que se verificó.", frena: "Publicarla siempre requiere tu autorización." },
 ];
 
-export function iniciarImpresora(reducido: () => boolean, alImprimir: (ms: number) => void) {
+const filasDe = (p: Pedido): Fila[] => [["Pedido", p.pedido], ["Ruta", p.ruta], ...p.pasos.map((x, k): Fila => [k ? "" : "Pasos", `${k + 1}. ${x}`]), ["Entrega", p.entrega], ["Límite", p.frena]];
+
+/** imprimir3D devuelve null si no hay escena. */
+export function iniciarImpresora(reducido: () => boolean, imprimir3D: (i: number) => Promise<boolean> | null) {
   const papel = document.querySelector<HTMLElement>("#papel")!, hoja = document.querySelector<HTMLElement>(".hoja")!, estado = document.querySelector<HTMLElement>("#estado-impresora")!;
   const opciones = [...document.querySelectorAll<HTMLInputElement>("input[name=pedido]")];
-  let turno = 0, elegido = 0;
-  function escribir(p: Pedido) {
-    const filas: [string, string][] = [["Pedido", p.pedido], ["Ruta", p.ruta], ...p.pasos.map((x, k) => [k ? "" : "Pasos", `${k + 1}. ${x}`] as [string, string]), ["Entrega", p.entrega], ["Límite", p.frena]];
-    papel.replaceChildren(...filas.map(([t, v]) => {
+  const elegido = () => Math.max(0, opciones.findIndex((o) => o.checked));
+  let turno = 0;
+  function escribir(i: number) {
+    papel.replaceChildren(...filasDe(PEDIDOS[i]).map(([t, v]) => {
       const f = document.createElement("div"), dt = document.createElement("dt"), dd = document.createElement("dd");
       dt.textContent = t; dd.textContent = v; f.append(dt, dd);
       return f;
     }));
-    return filas;
   }
-  // Reserva el alto del pedido más largo: así nada se corta ni salta al imprimir.
+  // Reserva el alto del pedido más largo: así la página no salta al cambiar.
   let anchoHoja = 0;
   new ResizeObserver(() => {
     if (hoja.clientWidth === anchoHoja) return;
     anchoHoja = hoja.clientWidth;
-    const alto = Math.max(...PEDIDOS.map((p) => { escribir(p); return hoja.offsetHeight; }));
+    const alto = Math.max(...PEDIDOS.map((_, i) => { escribir(i); return hoja.offsetHeight; }));
     hoja.parentElement!.style.setProperty("--papel-alto", `${alto}px`);
-    escribir(PEDIDOS[elegido]);
+    escribir(elegido());
   }).observe(hoja);
-  async function imprimir(i: number, animado: boolean) {
+  async function imprimir(i: number) {
     const mio = ++turno;
-    elegido = i;
-    const filas = escribir(PEDIDOS[i]);
-    hoja.getAnimations().forEach((a) => a.cancel());
-    if (!animado || reducido()) { estado.className = estado.textContent = ""; return; }
+    escribir(i);
     estado.className = "espera"; estado.textContent = "Imprimiendo";
-    // El papel sale por la ranura renglón por renglón.
-    const renglones = filas.length * 2, ms = renglones * 95;
-    alImprimir(ms);
-    await hoja.animate([{ transform: "translateY(100%)" }, { transform: "none" }], { duration: ms, easing: `steps(${renglones})` }).finished.catch(() => {});
+    hoja.getAnimations().forEach((a) => a.cancel());
+    await (imprimir3D(i) ?? (reducido() ? null : hoja.animate([{ transform: "translateY(100%)" }, { transform: "none" }], { duration: 1100, easing: "cubic-bezier(0.3, 0, 0.2, 1)" }).finished.catch(() => {})));
     if (mio === turno) estado.className = estado.textContent = "";
   }
-  opciones.forEach((o, i) => o.addEventListener("change", () => void imprimir(i, true)));
-  void imprimir(Math.max(0, opciones.findIndex((o) => o.checked)), false);
+  opciones.forEach((o, i) => o.addEventListener("change", () => void imprimir(i)));
+  escribir(elegido());
+  return { hojas: PEDIDOS.map(filasDe), elegido };
 }

@@ -42,6 +42,37 @@ export class PantallaTexto {
     }
     this.textura.needsUpdate = true;
   }
+  /** El archivo viaja de GitHub a la PC. No muestra un porcentaje: la descarga
+   *  real la lleva el navegador y acá no se conoce su avance. */
+  descarga(k: number, sistema: string, tamano: string) {
+    const c = this.lienzo.getContext("2d")!, P = 13, listo = k >= 0.74;
+    const rect = (color: string, x: number, y: number, w: number, h: number) => { c.fillStyle = color; c.fillRect(x, y, w, h); };
+    rect("#0c110d", 0, 0, ANCHO, ALTO);
+    // Izquierda: servidor. Derecha: tu PC.
+    for (let i = 0; i < 3; i++) {
+      const y = 170 + i * P * 5.5;
+      rect("#e9d8b4", 110, y, P * 15, P * 4.5); rect("#1f2b22", 110 + P, y + P, P * 13, P * 2.5);
+      rect(Math.floor(k * 40 + i) % 3 && !listo ? "#44f50a" : "#2a7a1d", 110 + P * 11, y + P * 1.7, P * 1.5, P);
+    }
+    rect("#e9d8b4", 815, 160, P * 15, P * 12); rect("#1f2b22", 815 + P * 1.5, 160 + P * 1.5, P * 12, P * 8.5);
+    rect("#e9d8b4", 815 + P * 5, 160 + P * 12, P * 5, P * 1.5); rect("#e9d8b4", 815 - P, 160 + P * 13.5, P * 17, P * 3);
+    if (listo) for (const [x, y] of [[7, 2.5], [7, 3.5], [7, 4.5], [7, 5.5], [7, 6.5], [7, 7.5], [5, 5.5], [6, 6.5], [8, 6.5], [9, 5.5]]) rect("#44f50a", 815 + x * P, 160 + y * P, P, P);
+    // El camino y los bloques del archivo.
+    for (let x = 345; x < 780; x += 32) rect("#24382a", x, 262, 14, 8);
+    for (let i = 0; i < 9; i++) {
+      const t = (k / 0.74) * 1.75 - i * 0.09;
+      if (t <= 0 || t >= 1) continue;
+      const e = t * t * (3 - 2 * t);
+      rect("#44f50a", 330 + e * 425, 248 - Math.sin(t * Math.PI) * 34, 34, 34);
+    }
+    c.textBaseline = "top";
+    c.textAlign = "center";
+    c.fillStyle = "#a9c3a4"; c.font = '56px "Jersey 10"'; c.fillText("GitHub", 110 + P * 7.5, 412); c.fillText("Tu PC", 815 + P * 7.5, 412);
+    c.fillStyle = "#44f50a"; c.font = '118px "Jersey 10"'; c.fillText(listo ? "En camino" : "Pidiendo Chuli App", ANCHO / 2, 520);
+    c.fillStyle = "#e9d8b4"; c.font = '66px "Jersey 10"'; c.fillText(listo ? "La descarga sigue en tu navegador" : `${sistema}, ${tamano}`, ANCHO / 2, 656);
+    c.textAlign = "left";
+    this.textura.needsUpdate = true;
+  }
 }
 
 export class EtiquetaDisco {

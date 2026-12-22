@@ -105,8 +105,9 @@ for (const b of botones) b.addEventListener("click", () => {
     estadoDescarga.className = "";
     estadoDescarga.innerHTML = `La descarga sigue en tu navegador. Si no empezó, <a href="${release.url}">bajala desde la release</a>.`;
   }, 2600);
-  if (b.dataset.descargar === "inicio") $("#descarga").scrollIntoView({ behavior: reducido() ? "auto" : "smooth" });
-  void escena?.insertar(s);
+  const ir = (behavior: ScrollBehavior) => $("#descarga").scrollIntoView({ behavior });
+  if (escena) void escena.descargar(s, megas(archivoDe(release, "chuli-app", sistema)!.bytes), () => ir("instant"));
+  else ir(reducido() ? "instant" : "smooth");
 });
 
 estadoRelease.className = "espera";
@@ -133,7 +134,7 @@ for (const b of $$<HTMLButtonElement>("[data-copiar], #copiar-sha")) {
   });
 }
 
-iniciarImpresora(reducido, (ms) => void escena?.imprimir(ms));
+const impresora = iniciarImpresora(reducido, (i) => escena ? escena.imprimir(i) : null);
 
 // ── Piezas ──────────────────────────────────────────────────────────────
 for (const li of $$("[data-pieza]")) {
@@ -180,6 +181,7 @@ async function encender() {
   document.documentElement.classList.add("con-3d");
   carga.hidden = true;
   const e = escena;
+  e.cargarPapeles(impresora.hojas, impresora.elegido());
   pintarDescarga();
 
   // Arranque: la barra del monitor mide las capturas que ya llegaron.

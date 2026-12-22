@@ -30,6 +30,7 @@ La actualización automática espera los nombres actuales: `chuli-app_v<versión
 | `index.html` | Contenido y textos |
 | `src/estilos.css` | Colores, tipografía, teclas y animaciones de espera |
 | `src/cuarto.ts` | Habitación: pared, ventana, escritorio, lámpara, impresora y luces |
+| `src/papel.ts` | Hoja 3D que sale de la impresora |
 | `src/pc.ts` | Geometría de la PC, el letrero y el disquete |
 | `src/escena.ts` | Encuadres de cámara, scroll, interacción y fluidez |
 | `src/pantalla.ts` | Lo que se ve en el monitor |

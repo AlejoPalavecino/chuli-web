@@ -90,3 +90,13 @@ GitHub, con la 3.0.0 incluida como respaldo.
 - **Acceptance:** Todas las secciones usan el diseño aprobado; en celular ningún texto queda sobre la PC; siguen los datos de descarga, el aviso de app sin firmar y la nota de demostración.
 - **Evidence:** suite de navegador sobre dist 17 de 17 con la API de GitHub simulada (con la real, el único error fue un 403 por el límite de consultas agotado por las pruebas; la página usó su respaldo); 9 de 9 descargas verificadas; 375 a 1920 px sin desborde ni papel cortado; contraste mínimo medido 9,9:1 (a 1100 y 1440 px) en las secciones sobre la escena; Intel UHD con más de 70 fps a 1920x1080. Sin probar en teléfonos reales, Safari ni Firefox
 - **Blocker:** none
+
+### TASK-007 — Moverse por la página con fluidez y ver la descarga en el monitor
+- **State:** VERIFYING
+- **Depends on:** TASK-006
+- **Owner:** orchestrator
+- **Requirements:** REQ-001, REQ-002, REQ-003, REQ-004
+- **Verification:** suite de navegador sobre dist, medición de cuadros en Intel UHD y capturas de 375 a 1920 px
+- **Acceptance:** La cámara descansa en cada sección y viaja sin saltos entre una y otra; la app se ve más grande y su captura ampliada entra sin desplazar; la hoja sale de la impresora 3D; al descargar hay un primer plano del monitor que se puede cortar con cualquier gesto y termina en la sección de descarga.
+- **Evidence:** 21 de 21 pruebas con la API de GitHub simulada; Intel UHD con 116 fps o más a 1440x900 y 74 o más a 1920x1080 al bajar, girar, imprimir y descargar; sin desborde de 375 a 1920 px; contraste mínimo medido 7,1:1. Falta que la persona usuaria confirme que la cámara se siente fluida. Sin probar en teléfonos reales, Safari ni Firefox
+- **Blocker:** none

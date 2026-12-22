@@ -40,8 +40,11 @@ code { font-family: var(--mono); font-size: 0.92em; overflow-wrap: anywhere; }
 
 #fondo { position: fixed; inset: 0; height: 100lvh; z-index: 0; overflow: hidden; pointer-events: none; }
 #lienzo { display: block; width: 100%; height: 100%; }
-/* Oscurece la pared del lado del texto, para que se lea sobre la escena. */
+/* Oscurece la pared del lado del texto. Con 3D, en pantallas anchas lo hace la escena. */
 #velo { position: absolute; inset: 0; background: linear-gradient(90deg, rgb(8 24 15 / 0.92), rgb(8 24 15 / 0.9) var(--b, 24%), rgb(8 24 15 / 0) var(--v, 58%)); }
+/* Primer plano del monitor al descargar: la página se corre y vuelve. */
+main, .cabecera, footer, #rotulos, #velo { transition: opacity 0.4s; }
+.cine :is(main, .cabecera, footer, #rotulos, #velo) { opacity: 0; pointer-events: none; }
 #rotulos { position: fixed; inset: 0; z-index: 0; pointer-events: none; overflow: hidden; }
 #rotulos span {
   position: absolute; left: 0; top: 0; opacity: 0; font: 750 1.06rem/1 var(--titulo);
@@ -106,10 +109,11 @@ main > section { position: relative; z-index: 1; }
 .piezas h3 { color: var(--fosforo); margin-bottom: 0.25rem; }
 .piezas p { max-width: 42ch; }
 
-#app { min-height: 100svh; display: grid; grid-template: auto auto / minmax(16rem, 30%) minmax(0, 1fr); gap: 1.2rem 5%; padding: 5vh var(--margen); align-content: center; }
+#app { min-height: 100svh; display: grid; grid-template: auto auto / minmax(17rem, 27%) minmax(0, 1fr); gap: 1.2rem 3%; padding: 5vh var(--margen); align-content: center; }
 #panel-vista { display: contents; }
 #app .marco { grid-area: 1 / 2 / 3 / 3; height: min(90svh, 58vw); }
 #app .texto { align-content: end; }
+#app h2 { font-size: calc(var(--t2) * 0.94); }
 #captura-plana { width: 100%; height: 100%; object-fit: contain; }
 #vistas { display: grid; gap: 0.2rem; margin-left: -0.9rem; }
 #vistas button { display: grid; text-align: left; border: 0; border-radius: 0.5rem; background: none; color: inherit; font: inherit; line-height: 1.35; padding: 0.4rem 0.9rem; cursor: pointer; }
@@ -123,7 +127,7 @@ main > section { position: relative; z-index: 1; }
 .pie-vista { display: grid; gap: 0.9rem; align-content: start; }
 .pie-vista > div { display: grid; gap: 0.9rem; justify-items: start; }
 
-#como { min-height: 100svh; display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); gap: 2rem 4%; padding: 6vh var(--margen) 0; }
+#como { min-height: 100svh; display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); gap: 2rem 4%; padding: 0 var(--margen); }
 legend { padding: 0; font: 750 1.125rem/1.3 var(--titulo); margin-bottom: 0.7rem; }
 label { cursor: pointer; }
 label input { position: absolute; opacity: 0; }
@@ -134,10 +138,12 @@ label input { position: absolute; opacity: 0; }
 .pedidos input:checked + span, .discos input:checked + span { background: var(--fosforo); translate: 0 3px; box-shadow: 0 1px #1f8a07; }
 input:focus-visible + span { outline: 3px solid var(--ambar); outline-offset: 5px; }
 #estado-impresora { min-height: 1.6em; }
-/* El papel termina justo en la ranura de la impresora 3D que está debajo. */
-.impresora { align-self: end; display: grid; justify-items: center; }
+/* Con 3D la hoja se dibuja en la escena; este texto queda para lectores de pantalla. */
+.impresora { position: relative; }
+.con-3d .salida { position: absolute; left: 0; width: 100%; height: 1px; min-height: 0; clip-path: inset(50%); }
+.impresora { align-self: center; display: grid; justify-items: center; }
 .salida { width: 68%; min-height: var(--papel-alto, 26rem); overflow: hidden; display: flex; align-items: flex-end; position: relative; z-index: 1; }
-.impresora .marco { width: 100%; aspect-ratio: 7.9 / 2.5; }
+.impresora .marco { width: 100%; height: 92svh; }
 .hoja {
   width: 100%; background: var(--papel); color: var(--tinta); padding: 0.6rem 2.2rem 1.6rem;
   background-image: radial-gradient(circle, #cdbf9f 0 5px, transparent 5.5px), radial-gradient(circle, #cdbf9f 0 5px, transparent 5.5px);
@@ -172,23 +178,19 @@ input:focus-visible + span { outline: 3px solid var(--ambar); outline-offset: 5p
 
 footer { position: relative; z-index: 1; background: var(--tinta); padding: 3rem var(--margen); display: grid; gap: 0.8rem; }
 
-dialog { width: min(96vw, 110rem); max-height: 94dvh; border: 6px solid var(--tinta); padding: 0; background: var(--plastico); color: var(--tinta); overflow: hidden; }
+dialog { width: fit-content; max-width: 96vw; max-height: 96dvh; border: 6px solid var(--tinta); padding: 0; background: var(--plastico); color: var(--tinta); overflow: hidden; }
 dialog[open] { display: flex; flex-direction: column; }
 dialog::backdrop { background: rgb(16 40 25 / 0.88); }
 dialog form { display: flex; justify-content: space-between; align-items: center; padding: 0.7rem 1rem; }
 dialog h2 { font-size: var(--t3); }
 #ampliada-estado { padding: 3rem 1.5rem; }
-.lamina { overflow: auto; background: #0c110d; min-height: 0; }
-.lamina img { display: block; width: 100%; height: auto; min-width: 60rem; }
+.lamina { background: #0c110d; }
+/* La captura entra completa: 5rem son la barra con el título y los bordes. */
+.lamina img { display: block; width: auto; height: auto; max-width: calc(96vw - 12px); max-height: calc(96dvh - 5rem); }
 [hidden] { display: none !important; }
 
-/* Notebooks angostas: papel más compacto para que la impresora entre en pantalla. */
-@media (min-width: 1041px) and (max-width: 1260px) {
-  #como { padding-top: 3vh; }
-  .salida { width: 75%; }
-  .hoja { padding: 0.4rem 1.4rem 1rem; background-size: 1.2rem 1.7rem; }
-  #papel { font-size: 0.84rem; line-height: 1.38; }
-  #papel div { grid-template-columns: 4.3rem minmax(0, 1fr); gap: 0.5rem; padding: 0.3rem 0.6rem; }
+@media (min-width: 1041px) {
+  .con-3d #velo { display: none; }
 }
 @media (max-width: 1040px) {
   .cabecera nav a:not(:nth-child(2), :last-child) { display: none; }
@@ -212,7 +214,7 @@ dialog h2 { font-size: var(--t3); }
   .impresora { align-self: stretch; }
   .salida { width: 100%; padding: 0 7%; background: var(--mesa); }
   .hoja { padding: 0.5rem 1.4rem 1.4rem; background-size: 1.2rem 1.7rem; }
-  .impresora .marco { aspect-ratio: 6.2 / 2.5; }
+  .impresora .marco { height: auto; aspect-ratio: 6.1 / 14; }
   #papel div { grid-template-columns: minmax(0, 1fr); gap: 0.1rem; }
   #descarga .marco { position: relative; top: 0; height: 56svh; }
   #perfil { padding: 2.5rem 0.8rem; background: var(--mesa); }
