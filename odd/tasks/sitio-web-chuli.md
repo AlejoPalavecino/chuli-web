@@ -92,11 +92,11 @@ GitHub, con la 3.0.0 incluida como respaldo.
 - **Blocker:** none
 
 ### TASK-007 — Moverse por la página con fluidez y ver la descarga en el monitor
-- **State:** VERIFYING
+- **State:** DONE
 - **Depends on:** TASK-006
 - **Owner:** orchestrator
 - **Requirements:** REQ-001, REQ-002, REQ-003, REQ-004
 - **Verification:** suite de navegador sobre dist, medición de cuadros en Intel UHD y capturas de 375 a 1920 px
 - **Acceptance:** La cámara descansa en cada sección y viaja sin saltos entre una y otra; la app se ve más grande y su captura ampliada entra sin desplazar; la hoja sale de la impresora 3D; al descargar hay un primer plano del monitor que se puede cortar con cualquier gesto y termina en la sección de descarga.
-- **Evidence:** 21 de 21 pruebas con la API de GitHub simulada; Intel UHD con 116 fps o más a 1440x900 y 74 o más a 1920x1080 al bajar, girar, imprimir y descargar; sin desborde de 375 a 1920 px; contraste mínimo medido 7,1:1. Falta que la persona usuaria confirme que la cámara se siente fluida. Sin probar en teléfonos reales, Safari ni Firefox
+- **Evidence:** 21 de 21 pruebas con la API de GitHub simulada; Intel UHD con 116 fps o más a 1440x900 y 74 o más a 1920x1080 al bajar, girar, imprimir y descargar; sin desborde de 375 a 1920 px; contraste mínimo medido 7,1:1. La persona usuaria confirmó el 2026-12-22 que la cámara se siente bien. Publicado en dd5c13f, con 21 de 21 pruebas sobre el sitio en línea. Sin probar en teléfonos reales, Safari ni Firefox
 - **Blocker:** none
