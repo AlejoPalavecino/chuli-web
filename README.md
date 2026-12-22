@@ -28,13 +28,18 @@ La actualización automática espera los nombres actuales: `chuli-app_v<versión
 | Archivo | Qué hace |
 | --- | --- |
 | `index.html` | Contenido y textos |
-| `src/estilos.css` | Colores, tipografías, teclas y animaciones de espera |
-| `src/pc.ts` | Geometría de la PC, las letras y el diskette |
-| `src/escena.ts` | Acabado pixel art, cámara, scroll e interacción |
+| `src/estilos.css` | Colores, tipografía, teclas y animaciones de espera |
+| `src/cuarto.ts` | Habitación: pared, ventana, escritorio, lámpara, impresora y luces |
+| `src/pc.ts` | Geometría de la PC, el letrero y el disquete |
+| `src/escena.ts` | Encuadres de cámara, scroll, interacción y fluidez |
 | `src/pantalla.ts` | Lo que se ve en el monitor |
 | `src/release.ts` | Consulta a GitHub y detección del sistema |
 | `src/impresora.ts` | Rutas de trabajo en papel continuo |
 | `public/capturas/` | Las siete vistas de Chuli App 3.0.0 |
+
+## Rendimiento de la escena
+
+Se dibuja sólo cuando algo cambia. Si el equipo no llega, baja la resolución mientras hay movimiento y la recupera al quedar quieta. Al sumar luces u objetos, medí con una placa integrada: en una dedicada los problemas no se notan.
 
 ## Sobre las capturas
 

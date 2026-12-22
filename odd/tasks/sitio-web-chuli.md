@@ -18,7 +18,12 @@ Se excluyen publicar el sitio, analítica e idiomas adicionales. El repositorio 
 
 ## Diseno tecnico
 
-Aprobado el 2026-12-22: «El logo en 3D» y «App primero, Manager después». Sitio
+Rediseño elegido el 2026-12-22: «Habitación en 3D», porque no convencían los
+colores y el fondo, la PC y el logo en 3D, ni las letras y los textos. Se
+trabaja en `feat/habitacion-3d`; la portada se aprueba antes de rehacer el
+resto y publicar necesita otra autorización.
+
+Primera versión, aprobada el 2026-12-22: «El logo en 3D» y «App primero, Manager después». Sitio
 estático con Vite, TypeScript y Three.js. Una escena fija con la PC del logo en
 acabado pixel art; el scroll la desarma en Perfil, Manager y App, entra al
 monitor y termina en la disketera. Los datos de la release salen de la API de
@@ -64,4 +69,24 @@ GitHub, con la 3.0.0 incluida como respaldo.
 - **Verification:** recorrido en navegador a 375 px y con teclado
 - **Acceptance:** Recorrido completo a 375 px y con teclado, sin desborde horizontal ni errores de consola.
 - **Evidence:** Chrome a 375, 820, 1440 y 1920 px sin desborde; teclado y movimiento reducido correctos. Sin probar en teléfonos reales, Safari ni Firefox
+- **Blocker:** none
+
+### TASK-005 — Ver la portada como una habitación de los 90
+- **State:** DONE
+- **Depends on:** TASK-004
+- **Owner:** orchestrator
+- **Requirements:** REQ-002, REQ-006
+- **Verification:** capturas de la portada en computadora y celular
+- **Acceptance:** La persona usuaria aprueba el acabado, las letras y los colores de la portada.
+- **Evidence:** la persona usuaria eligió la versión lisa el 2026-12-22 («Seguí con la lisa»)
+- **Blocker:** none
+
+### TASK-006 — Recorrer el resto de la página dentro de la habitación
+- **State:** DONE
+- **Depends on:** TASK-005
+- **Owner:** orchestrator
+- **Requirements:** REQ-001, REQ-002, REQ-003, REQ-004, REQ-005, REQ-006
+- **Verification:** suite de navegador sobre dist y npm run verificar
+- **Acceptance:** Todas las secciones usan el diseño aprobado; en celular ningún texto queda sobre la PC; siguen los datos de descarga, el aviso de app sin firmar y la nota de demostración.
+- **Evidence:** suite de navegador sobre dist 17 de 17 con la API de GitHub simulada (con la real, el único error fue un 403 por el límite de consultas agotado por las pruebas; la página usó su respaldo); 9 de 9 descargas verificadas; 375 a 1920 px sin desborde ni papel cortado; contraste mínimo medido 9,9:1 (a 1100 y 1440 px) en las secciones sobre la escena; Intel UHD con más de 70 fps a 1920x1080. Sin probar en teléfonos reales, Safari ni Firefox
 - **Blocker:** none

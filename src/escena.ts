@@ -1,8 +1,9 @@
 // Una sola escena fija detrás de la página. Cada sección reserva un hueco con
-// [data-marco]; la cámara encuadra la PC dentro de ese hueco y el scroll
+// [data-marco]; la cámara encuadra dentro de ese hueco y el scroll
 // interpola entre encuadres. Sólo se dibuja cuando algo cambió.
 import * as THREE from "three";
 import { ANCHO_LETRAS, crearPC, realzar } from "./pc";
+import { crearCuarto } from "./cuarto";
 import { cargarCaptura, EtiquetaDisco, PantallaTexto } from "./pantalla";
 
 export type Pieza = "perfil" | "manager" | "app";
@@ -14,141 +15,98 @@ interface Opciones {
   alElegirVista: (i: number) => void;
   alCargarVista: (i: number, estado: "cargando" | "lista" | "error") => void;
 }
-interface Pose { x: number; y: number; z: number; w: number; h: number; giro: number; alto: number; letras: number; teclado: number; disco: number; despiece: number }
+interface Pose { x: number; y: number; z: number; w: number; h: number; giro: number; alto: number; letras: number; teclado: number; disco: number; despiece: number; luz: number; velo: number; borde: number }
 
 const FOV = 26, TAN = Math.tan((FOV * Math.PI) / 360);
 const suave = (t: number) => { t = Math.min(1, Math.max(0, t)); return t * t * (3 - 2 * t); };
 const mezcla = (a: number, b: number, t: number) => a + (b - a) * t;
 
+// luz: corrimiento de la lámpara principal. velo y borde: hasta qué porcentaje
+// del ancho se oscurece la escena para leer el texto, y qué tan suave termina.
 const POSES: Record<string, Pose> = {
-  inicio: { x: 5.6, y: 2.0, z: 0.8, w: 17.2, h: 7.3, giro: -0.3, alto: 0.17, letras: 1, teclado: 1, disco: 0, despiece: 0 },
-  inicioAngosto: { x: 0, y: 1.6, z: 0.8, w: 6.9, h: 8.8, giro: -0.32, alto: 0.32, letras: 1, teclado: 0, disco: 0, despiece: 0 },
-  piezas: { x: 0.55, y: 4.3, z: 0, w: 8.8, h: 10, giro: -0.5, alto: 0.36, letras: 0, teclado: 0, disco: 0, despiece: 1 },
-  app: { x: 0, y: 3.5, z: 1.4, w: 4.6, h: 3.8, giro: -0.05, alto: 0.02, letras: 0, teclado: 1, disco: 0, despiece: 0 },
-  descarga: { x: 0.6, y: 1.9, z: 2.6, w: 5.7, h: 4.6, giro: 0.34, alto: 0.42, letras: 0, teclado: 0, disco: 1, despiece: 0 },
+  inicio: { x: 1.7, y: 4.55, z: 0, w: 14.4, h: 13.2, giro: -0.13, alto: 0.1, letras: 1, teclado: 1, disco: 0, despiece: 0, luz: 0, velo: 58, borde: 34 },
+  inicioAngosto: { x: 0.35, y: 5.0, z: 0, w: 12.2, h: 12.4, giro: -0.13, alto: 0.12, letras: 1, teclado: 1, disco: 0, despiece: 0, luz: 0, velo: 58, borde: 34 },
+  piezas: { x: 0.3, y: 4.5, z: 0, w: 9.4, h: 11, giro: -0.42, alto: 0.3, letras: 0, teclado: 0, disco: 0, despiece: 1, luz: 0, velo: 56, borde: 26 },
+  app: { x: 0, y: 3.5, z: 1.4, w: 4.5, h: 3.75, giro: -0.04, alto: 0.02, letras: 0.3, teclado: 1, disco: 0, despiece: 0, luz: 0, velo: 37, borde: 6 },
+  como: { x: 17, y: 0.92, z: 0.2, w: 7.9, h: 2.5, giro: 0, alto: 0.2, letras: 0.3, teclado: 1, disco: 0, despiece: 0, luz: 15, velo: 49, borde: 7 },
+  comoAngosto: { x: 17, y: 0.92, z: 0.2, w: 6.2, h: 2.5, giro: 0, alto: 0.2, letras: 0.3, teclado: 1, disco: 0, despiece: 0, luz: 15, velo: 49, borde: 7 },
+  descarga: { x: 0.9, y: 2.1, z: 2.2, w: 6.4, h: 6, giro: 0.3, alto: 0.36, letras: 0.3, teclado: 0, disco: 1, despiece: 0, luz: 0, velo: 52, borde: 14 },
+  perfil: { x: -10, y: 0, z: 3, w: 17, h: 8.6, giro: 0, alto: 1.1, letras: 0.3, teclado: 1, disco: 0, despiece: 0, luz: -6, velo: 0, borde: 1 },
 };
 
-const fsCompleto = /* glsl */ `void main() { gl_Position = vec4(position.xy, 0.0, 1.0); }`;
-const fsContorno = /* glsl */ `
+const vsVidrio = /* glsl */ `
+  out vec2 vUv;
+  void main() { vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }`;
+// Pantalla y etiqueta no reciben luz: se leen igual con la lámpara apagada.
+const fsVidrio = /* glsl */ `
   layout(location = 0) out vec4 salida;
-  uniform sampler2D tColor, tNormal, tProf;
-  uniform float px, cerca, lejos;
-  const vec4 TINTA = vec4(0.086, 0.110, 0.094, 1.0);
-  float dist(ivec2 p) { float z = texelFetch(tProf, p, 0).r * 2.0 - 1.0; return 2.0 * cerca * lejos / (lejos + cerca - z * (lejos - cerca)); }
+  in vec2 vUv;
+  uniform sampler2D tA, tB;
+  uniform float cambio, encendido, crt;
   void main() {
-    ivec2 tam = textureSize(tColor, 0), p = ivec2(gl_FragCoord.xy / px);
-    vec4 c = texelFetch(tColor, p, 0), n = texelFetch(tNormal, p, 0);
-    if (n.a == 0.0) {
-      for (int y = -2; y <= 2; y++) for (int x = -2; x <= 2; x++) {
-        if (abs(x) + abs(y) > 3) continue;
-        ivec2 q = p + ivec2(x, y);
-        if (any(lessThan(q, ivec2(0))) || any(greaterThanEqual(q, tam))) continue;
-        if (texelFetch(tNormal, q, 0).a > 0.0) { salida = TINTA; return; }
-      }
-      salida = c; return;
-    }
-    float d = dist(p);
-    for (int i = 0; i < 4; i++) {
-      ivec2 q = clamp(p + ivec2(i == 0 ? 1 : i == 1 ? -1 : 0, i == 2 ? 1 : i == 3 ? -1 : 0), ivec2(0), tam - 1);
-      vec4 m = texelFetch(tNormal, q, 0);
-      if (m.a > 0.0 && abs(m.a - n.a) > 0.001 && d > dist(q) + 0.03) { salida = TINTA; return; }
-      if (i == 2 && m.a == n.a && dot(m.xyz * 2.0 - 1.0, n.xyz * 2.0 - 1.0) < 0.75) c.rgb = min(c.rgb * 1.12, 1.0);
-    }
-    salida = c;
-  }`;
-
-const vsNitido = /* glsl */ `
-  out vec2 vUv; out float vDist;
-  void main() { vUv = uv; vec4 v = modelViewMatrix * vec4(position, 1.0); vDist = -v.z; gl_Position = projectionMatrix * v; }`;
-// Pantalla y etiqueta van a resolución completa para que se lean; se recortan
-// contra la profundidad de la pasada pixelada.
-const fsNitido = /* glsl */ `
-  layout(location = 0) out vec4 salida;
-  in vec2 vUv; in float vDist;
-  uniform sampler2D tA, tB, tProf;
-  uniform vec2 tam;
-  uniform float cambio, encendido, crt, px, cerca, lejos;
-  void main() {
-    float z = texture(tProf, gl_FragCoord.xy / tam).r * 2.0 - 1.0;
-    if (vDist > 2.0 * cerca * lejos / (lejos + cerca - z * (lejos - cerca)) + 0.12) discard;
-    if (crt < 0.5) { salida = vec4(texture(tB, vUv).rgb, 1.0); return; }
+    if (crt < 0.5) { salida = vec4(texture(tB, vUv).rgb * 0.94, 1.0); return; }
     float barra = 1.0 - cambio * 1.15 + 0.08, dy = vUv.y - barra;
     vec2 q = vUv;
     float cerco = cambio < 1.0 ? smoothstep(0.12, 0.0, abs(dy)) : 0.0;
     q.x += cerco * 0.05 * sin(vUv.y * 90.0);
     vec3 c = dy > 0.0 || cambio >= 1.0 ? texture(tB, q).rgb : texture(tA, q).rgb;
-    c += cerco * vec3(0.06, 0.38, 0.05);
+    c = c * 1.3 + vec3(0.012, 0.03, 0.016) + cerco * vec3(0.06, 0.38, 0.05);
     vec2 r = abs(vUv - 0.5) * 2.0;
     float ax = smoothstep(0.0, 0.35, encendido), ay = max(0.006, smoothstep(0.3, 1.0, encendido));
     vec3 apagado = vec3(0.047, 0.067, 0.051);
     c = r.x > ax || r.y > ay || encendido <= 0.0 ? apagado : mix(vec3(0.75, 1.0, 0.7), c, smoothstep(0.5, 1.0, encendido));
-    c *= mod(floor(gl_FragCoord.y / px), 2.0) < 1.0 ? 0.955 : 1.0;
+    // Reflejo de la lámpara y caída de luz en los bordes del tubo.
+    c += vec3(1.0, 0.8, 0.55) * 0.10 * smoothstep(0.42, 0.0, distance(vUv * vec2(1.33, 1.0), vec2(1.16, 0.93)));
+    c *= 1.0 - 0.28 * smoothstep(0.75, 1.35, length(r));
     salida = vec4(c, 1.0);
   }`;
 
-const fsSombra = /* glsl */ `
-  layout(location = 0) out vec4 oColor;
-  layout(location = 1) out vec4 oNormal;
-  in vec3 vP;
-  uniform float letras, letrasX, letrasZ, letrasW, teclado, fuerza;
-  float caja(vec2 p, vec2 c, vec2 m) { vec2 d = abs(p - c) - m; return length(max(d, 0.0)) + min(max(d.x, d.y), 0.0); }
-  const int B[16] = int[16](0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5);
-  void main() {
-    vec2 p = vP.xz + vec2(-0.35, 0.1);
-    float s = smoothstep(1.3, 0.0, caja(p, vec2(0.0), vec2(2.7, 2.1)));
-    s = max(s, teclado * smoothstep(0.8, 0.0, caja(p, vec2(0.0, 3.6), vec2(2.6, 1.0))));
-    s = max(s, letras * smoothstep(0.9, 0.0, caja(p, vec2(letrasX + letrasW * 0.5, letrasZ), vec2(letrasW * 0.5, 0.3))));
-    ivec2 g = ivec2(gl_FragCoord.xy) & 3;
-    if (s * fuerza * 0.95 <= (float(B[g.y * 4 + g.x]) + 0.5) / 16.0) discard;
-    oColor = vec4(0.078, 0.255, 0.149, 1.0);
-    oNormal = vec4(0.0);
-  }`;
-
 export function crearEscena(lienzo: HTMLCanvasElement, op: Opciones) {
-  const renderer = new THREE.WebGLRenderer({ canvas: lienzo, alpha: true, antialias: true, powerPreference: "high-performance" });
-  renderer.outputColorSpace = THREE.LinearSRGBColorSpace;
-  renderer.setClearColor(0, 0);
-  renderer.autoClear = false;
+  const renderer = new THREE.WebGLRenderer({ canvas: lienzo, antialias: true, powerPreference: "high-performance" });
+  renderer.toneMapping = THREE.ACESFilmicToneMapping;
+  renderer.toneMappingExposure = 1.05;
+  renderer.shadowMap.enabled = true;
+  renderer.shadowMap.type = THREE.PCFShadowMap;
+  renderer.shadowMap.autoUpdate = false; // sólo cuando se mueve algo que hace sombra
 
   const camara = new THREE.PerspectiveCamera(FOV, 1, 1, 100);
-  const mundo = new THREE.Scene(), nitido = new THREE.Scene(), plano = new THREE.Scene();
-  const m = crearPC();
-  mundo.add(m.pc, m.letras, m.disco.grupo);
-
-  const baja = new THREE.WebGLRenderTarget(4, 4, { count: 2, minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter });
-  baja.depthTexture = new THREE.DepthTexture(4, 4, THREE.UnsignedIntType);
-  const comunes = { cerca: { value: 1 }, lejos: { value: 100 }, px: { value: 3 }, tProf: { value: baja.depthTexture }, tam: { value: new THREE.Vector2() } };
-
-  plano.add(new THREE.Mesh(new THREE.PlaneGeometry(2, 2), new THREE.ShaderMaterial({
-    glslVersion: THREE.GLSL3, vertexShader: fsCompleto, fragmentShader: fsContorno, depthTest: false, depthWrite: false, transparent: true,
-    uniforms: { ...comunes, tColor: { value: baja.textures[0] }, tNormal: { value: baja.textures[1] } },
-  })));
-  plano.children[0].frustumCulled = false;
-
-  const uSombra = { letras: { value: 1 }, letrasX: { value: 0 }, letrasZ: { value: 0 }, letrasW: { value: 1 }, teclado: { value: 1 }, fuerza: { value: 1 } };
-  const suelo = new THREE.Mesh(new THREE.PlaneGeometry(40, 20).rotateX(-Math.PI / 2), new THREE.ShaderMaterial({
-    glslVersion: THREE.GLSL3, fragmentShader: fsSombra, uniforms: uSombra,
-    vertexShader: /* glsl */ `out vec3 vP; void main() { vec4 w = modelMatrix * vec4(position, 1.0); vP = w.xyz; gl_Position = projectionMatrix * viewMatrix * w; }`,
-  }));
-  suelo.position.x = 5;
-  mundo.add(suelo);
+  const mundo = new THREE.Scene();
+  mundo.background = new THREE.Color(0x12301f);
+  const m = crearPC(), cuarto = crearCuarto();
+  const eLetras = 0.96;
+  m.letras.grupo.scale.setScalar(eLetras);
+  m.letras.grupo.position.set(0.35 - ((ANCHO_LETRAS - 1.4 * 0.21) * eLetras) / 2, 7.1, -4.55);
+  const resplandor = cuarto.halo("#3dff1e", 17, 9, 0);
+  resplandor.position.set(0.35, 8.3, -4.9);
+  mundo.add(cuarto.grupo, m.pc, m.letras.grupo, m.disco.grupo, resplandor);
 
   // ── Pantalla y etiqueta ─────────────────────────────────────────────
   const texto = new PantallaTexto(), etiqueta = new EtiquetaDisco();
-  const matNitido = (t: THREE.Texture, crt: number) => new THREE.ShaderMaterial({
-    glslVersion: THREE.GLSL3, vertexShader: vsNitido, fragmentShader: fsNitido,
-    uniforms: { ...comunes, tA: { value: t }, tB: { value: t }, cambio: { value: 1 }, encendido: { value: 0 }, crt: { value: crt } },
+  const matVidrio = (t: THREE.Texture, crt: number) => new THREE.ShaderMaterial({
+    glslVersion: THREE.GLSL3, vertexShader: vsVidrio, fragmentShader: fsVidrio, toneMapped: false,
+    uniforms: { tA: { value: t }, tB: { value: t }, cambio: { value: 1 }, encendido: { value: 0 }, crt: { value: crt } },
   });
-  const pantalla = new THREE.Mesh(m.vidrio, matNitido(texto.textura, 1));
-  const rotulo = new THREE.Mesh(m.disco.etiqueta, matNitido(etiqueta.textura, 0));
-  nitido.add(pantalla, rotulo);
-  pantalla.matrixAutoUpdate = rotulo.matrixAutoUpdate = false;
-  const enMonitor = new THREE.Matrix4().makeTranslation(0, 3.52, 1.19);
-  const enDisco = new THREE.Matrix4().makeTranslation(0, 0.056, 0.3);
+  const pantalla = new THREE.Mesh(m.vidrio, matVidrio(texto.textura, 1));
+  pantalla.position.set(0, 3.52, 1.19);
+  m.monitor.add(pantalla);
+  const rotulo = new THREE.Mesh(m.disco.etiqueta, matVidrio(etiqueta.textura, 0));
+  rotulo.position.set(0, 0.056, 0.3);
+  m.disco.grupo.add(rotulo);
+
+  // ── Luces que cambian ───────────────────────────────────────────────
+  let lampara = 1, prendida = true, corriente = 0, letrasVistas = 1;
+  const APAGADO = new THREE.Color(0x1d5a2a), ENCENDIDO = new THREE.Color(0x44f50a);
+  function iluminar() {
+    const k = corriente * letrasVistas;
+    m.letras.frente.color.copy(APAGADO).lerp(ENCENDIDO, k);
+    cuarto.letrero.intensity = 46 * k;
+    (resplandor.material as THREE.MeshBasicMaterial).opacity = 0.16 * k;
+    cuarto.lampara01(lampara);
+  }
 
   // ── Tareas con tiempo ───────────────────────────────────────────────
   const tareas = new Set<(dt: number) => boolean>();
-  let pedido = 0, ultimo = 0;
+  let pedido = 0, ultimo = 0, seguido = false;
   const pedir = () => { if (!pedido) pedido = requestAnimationFrame(cuadro); };
   function animar(ms: number, fn: (t: number) => void) {
     return new Promise<void>((fin) => {
@@ -180,7 +138,7 @@ export function crearEscena(lienzo: HTMLCanvasElement, op: Opciones) {
   async function mostrarVista(i: number) {
     vista = i;
     const mio = ++pedidoVista;
-    m.teclado.teclas.forEach((t, k) => { t.material.uniforms.realce.value = k === i ? 1 : 0; });
+    m.teclado.teclas.forEach((t, k) => { t.material.emissive.setHex(0x44f50a); t.material.color.setHex(k === i ? 0x44f50a : 0xf6e7c8); t.material.emissiveIntensity = k === i ? 0.45 : 0; });
     const tecla = m.teclado.teclas[i];
     void animar(220, (k) => { tecla.position.y = 0.48 - 0.09 * Math.sin(k * Math.PI); });
     if (ocupada) return;
@@ -221,9 +179,8 @@ export function crearEscena(lienzo: HTMLCanvasElement, op: Opciones) {
     ocupada = true;
     espera(["Descarga", `Chuli App para ${sistema}`, "Pedido enviado a GitHub"]);
     await animar(900, (k) => { insercion = k; });
-    const led = m.led.material.uniforms.realce, base = m.led.material.uniforms.color.value.clone();
-    await animar(1500, (k) => { m.led.material.uniforms.color.value.set(...(Math.floor(k * 14) % 2 ? [0.95, 0.76, 0.3] : [0.27, 0.96, 0.04]) as [number, number, number]); led.value = 0; });
-    m.led.material.uniforms.color.value.copy(base);
+    const led = m.led.material, verde = 0x44f50a;
+    await animar(1500, (k) => { const h = k < 1 && Math.floor(k * 14) % 2 ? 0xffb52e : verde; led.color.setHex(h); led.emissive.setHex(h); });
     clearInterval(reloj);
     texto.escribir(["En camino", "La descarga sigue", "en tu navegador."], 1);
     pedir();
@@ -236,35 +193,44 @@ export function crearEscena(lienzo: HTMLCanvasElement, op: Opciones) {
   // ── Encuadre ────────────────────────────────────────────────────────
   const marcos = [...document.querySelectorAll<HTMLElement>("[data-marco]")].map((el) => ({ el, seccion: el.closest("section")!, nombre: el.dataset.marco! }));
   let ancho = 1, alto = 1, tramos: { a: number; b: number }[] = [];
-  let recorrido = -1, despiece = 0, giro = 0, inclina = 0, vGiro = 0, paraX = 0, paraY = 0, cerca = -1, visible = true;
+  let recorrido = -1, despiece = 0, giro = 0, inclina = 0, vGiro = 0, paraX = 0, paraY = 0, cerca = -1;
 
   function medir() {
-    const dpr = Math.min(window.devicePixelRatio || 1, 2);
-    const W = document.documentElement.clientWidth, H = lienzo.parentElement!.clientHeight;
-    const px = Math.max(1, Math.round(Math.min(4, Math.max(2, Math.round(Math.min(W * 1.4, H) / 300))) * dpr));
-    const lw = Math.ceil((W * dpr) / px), lh = Math.ceil((H * dpr) / px);
-    ancho = (lw * px) / dpr; alto = (lh * px) / dpr;
-    renderer.setSize(lw * px, lh * px, false);
-    lienzo.style.width = `${ancho}px`; lienzo.style.height = `${alto}px`;
-    baja.setSize(lw, lh);
-    comunes.px.value = px;
-    comunes.tam.value.set(lw * px, lh * px);
+    ancho = document.documentElement.clientWidth; alto = lienzo.parentElement!.clientHeight;
+    // Tope de píxeles: en pantallas grandes o densas importa más la fluidez.
+    densidad = Math.min(window.devicePixelRatio || 1, 2, Math.sqrt(3.2e6 / (ancho * alto)));
+    renderer.setPixelRatio(densidad * calidad);
+    renderer.setSize(ancho, alto);
+    renderer.shadowMap.needsUpdate = true;
     camara.aspect = ancho / alto;
     const y0 = window.scrollY, medio = window.innerHeight / 2;
     tramos = marcos.map(({ seccion }) => {
       const r = seccion.getBoundingClientRect(), a = r.top + y0 + medio, b = r.bottom + y0 - medio;
       return b > a ? { a, b } : { a: (a + b) / 2, b: (a + b) / 2 };
     });
-    // En pantallas angostas las letras pasan adelante del teclado.
-    const angosto = marcos[0].el.clientWidth / marcos[0].el.clientHeight < 1.7;
-    const e = angosto ? 5.6 / ANCHO_LETRAS : 1;
-    m.letras.scale.setScalar(e);
-    m.letras.position.set(angosto ? -4.4 : 3.75, 0, angosto ? 5.4 : 0.2);
-    uSombra.letrasX.value = m.letras.position.x; uSombra.letrasZ.value = m.letras.position.z; uSombra.letrasW.value = ANCHO_LETRAS * e;
-    poses = marcos.map(({ nombre }) => POSES[nombre === "inicio" && angosto ? "inicioAngosto" : nombre]);
+    // En pantallas angostas cada encuadre vale mientras su hueco está a la vista.
+    if (ancho <= 1040) {
+      const H = window.innerHeight, c = marcos.map(({ el }) => { const r = el.getBoundingClientRect(); return r.top + r.height / 2 + y0; });
+      tramos = c.map((m, i) => ({ a: m - Math.min(H * 0.4, i ? (m - c[i - 1]) * 0.4 : H), b: m + Math.min(H * 0.4, i < c.length - 1 ? (c[i + 1] - m) * 0.4 : H) }));
+    }
+    const angosto = marcos[0].el.clientWidth / marcos[0].el.clientHeight < 1;
+    poses = marcos.map(({ nombre }) => POSES[angosto && `${nombre}Angosto` in POSES ? `${nombre}Angosto` : nombre]);
     pedir();
   }
   let poses: Pose[] = [];
+
+  // Si el equipo no llega, baja la resolución de la escena. El texto es HTML
+  // y no se ve afectado.
+  let densidad = 1, nitida = 0, calidad = 1, muestras: number[] = [];
+  function cuidarFluidez(ms: number) {
+    muestras.push(ms);
+    if (muestras.length < 12) return;
+    const m = muestras.sort((a, b) => a - b)[6]; // la mediana ignora tirones sueltos
+    muestras = [];
+    if (m < 21 || calidad <= 0.5) return;
+    calidad = Math.max(0.5, calidad * (m > 40 ? 0.7 : 0.85));
+    medir();
+  }
 
   function objetivo() {
     const y = window.scrollY + window.innerHeight / 2;
@@ -284,7 +250,8 @@ export function crearEscena(lienzo: HTMLCanvasElement, op: Opciones) {
     return op.reducido() ? 1 : larga ? suave((y - a + vh * 0.25) / ((b - a) * 0.55 + vh * 0.25)) : suave((y - a + vh * 0.55) / (vh * 0.5));
   }
 
-  const v = new THREE.Vector3();
+  const v = new THREE.Vector3(), velo = document.querySelector<HTMLElement>("#velo")!;
+  let sombra = "", hechaSombra = 0, debeSombra = false;
   function colocar() {
     const i = Math.min(poses.length - 1, Math.floor(recorrido)), j = Math.min(poses.length - 1, i + 1), t = recorrido - i;
     const A = poses[i], B = poses[j], p = {} as Pose;
@@ -293,42 +260,42 @@ export function crearEscena(lienzo: HTMLCanvasElement, op: Opciones) {
     const rw = mezcla(ra.width, rb.width, t), rh = mezcla(ra.height, rb.height, t);
     const cx = mezcla(ra.left + ra.width / 2, rb.left + rb.width / 2, t), cy = mezcla(ra.top + ra.height / 2, rb.top + rb.height / 2, t);
 
-    // En el inicio la cámara se aleja al girar, para que la PC no tape el título.
-    const aire = 1 + p.letras * (0.45 * Math.min(1, Math.abs(giro)) + 0.9 * Math.max(0, inclina));
-    const d = aire * Math.max((p.h * alto) / (rh * 2 * TAN), (p.w * alto) / (rw * 2 * TAN));
+    const d = Math.max((p.h * alto) / (rh * 2 * TAN), (p.w * alto) / (rw * 2 * TAN));
     const g = p.giro + giro + paraX * 0.05, a = Math.min(1.2, Math.max(-0.05, p.alto + inclina + paraY * 0.03));
     camara.position.set(p.x + d * Math.sin(g) * Math.cos(a), p.y + d * Math.sin(a), p.z + d * Math.cos(g) * Math.cos(a));
     camara.lookAt(p.x, p.y, p.z);
-    camara.near = Math.max(0.5, d - 16); camara.far = d + 30;
+    camara.near = Math.max(0.5, d - 16); camara.far = d + 60;
     camara.updateProjectionMatrix();
     camara.projectionMatrix.elements[8] = -((cx / ancho) * 2 - 1);
     camara.projectionMatrix.elements[9] = (cy / alto) * 2 - 1;
     camara.projectionMatrixInverse.copy(camara.projectionMatrix).invert();
     camara.updateMatrixWorld();
-    comunes.cerca.value = camara.near; comunes.lejos.value = camara.far;
 
     const e = p.despiece * despiece;
     m.monitor.position.y = 4.1 * e;
     m.tapa.position.y = 2.35 * e;
     m.placa.position.set(-0.3 * e, 0.42 * e, 0);
     m.disketera.position.set(1.5 * e, 0.5 * e, 1.0 * e);
-    m.teclado.grupo.position.set(0, 0, 3.55 + 0.4 * e);
-    m.teclado.grupo.scale.y = Math.max(0.001, p.teclado);
-    m.teclado.grupo.visible = p.teclado > 0.02;
-    m.letras.visible = p.letras > 0.01;
-    m.letras.children.forEach((l, n) => { l.scale.y = Math.max(0.001, suave(p.letras * 2.2 - (4 - n) * 0.28)); });
-
+    m.teclado.grupo.position.set(0, 0, 3.55 + 2.6 * (1 - p.teclado));
+    letrasVistas = p.letras;
     const fl = m.disco.grupo, k = insercion, gira = suave(k / 0.45), entra = suave((k - 0.45) / 0.55);
     fl.visible = p.disco > 0.02;
     fl.scale.setScalar(Math.max(0.001, p.disco));
     fl.position.set(mezcla(1.05, 1.45, gira), mezcla(2.75, 1.08, gira), mezcla(4.0, 3.75, gira) - 2.15 * entra);
     fl.rotation.set(mezcla(1.02, 0, gira), 0, vuelta + mezcla(0.1, 0, gira), "YXZ");
 
-    uSombra.letras.value = p.letras; uSombra.teclado.value = p.teclado;
-    m.pc.updateMatrixWorld(true); fl.updateMatrixWorld(true);
-    pantalla.matrix.multiplyMatrices(m.monitor.matrixWorld, enMonitor);
-    rotulo.matrix.multiplyMatrices(fl.matrixWorld, enDisco);
-    rotulo.visible = fl.visible;
+    m.pc.updateMatrixWorld(true);
+    cuarto.correrLuz(p.luz);
+    velo.style.setProperty("--v", `${p.velo.toFixed(1)}%`);
+    velo.style.setProperty("--b", `${(p.velo - p.borde).toFixed(1)}%`);
+    // La sombra se rehace sólo si cambió algo que la proyecta.
+    const firma = [p.luz, e, p.teclado, fl.visible, fl.position.x, fl.position.z, fl.rotation.z].map((n) => Number(n).toFixed(3)).join();
+    const ahora = performance.now();
+    if (firma !== sombra) {
+      // En equipos lentos la sombra se rehace más espaciada mientras hay movimiento.
+      if (calidad === 1 || ahora - hechaSombra > 150) { sombra = firma; hechaSombra = ahora; renderer.shadowMap.needsUpdate = true; }
+      else debeSombra = true;
+    }
 
     // Rótulos de las tres piezas.
     const ver = suave((e - 0.75) * 4);
@@ -343,21 +310,19 @@ export function crearEscena(lienzo: HTMLCanvasElement, op: Opciones) {
   }
 
   function dibujar() {
-    renderer.setRenderTarget(baja);
-    renderer.clear();
+    iluminar();
     renderer.render(mundo, camara);
-    renderer.setRenderTarget(null);
-    renderer.clear();
-    renderer.render(plano, camara);
-    renderer.clearDepth();
-    renderer.render(nitido, camara);
   }
 
   function cuadro(ahora: number) {
     pedido = 0;
+    if (nitida > 0) clearTimeout(nitida); else if (nitida < 0) renderer.setPixelRatio(densidad * calidad);
+    nitida = 0;
     const dt = Math.min(0.05, (ahora - ultimo) / 1000 || 0.016);
+    if (seguido) cuidarFluidez(ahora - ultimo);
     ultimo = ahora;
-    let sigue = false;
+    let sigue = debeSombra;
+    debeSombra = false;
     for (const t of tareas) if (t(dt)) sigue = true; else tareas.delete(t);
     const meta = objetivo(), metaD = objetivoDespiece();
     if (recorrido < 0 || op.reducido()) { recorrido = op.reducido() ? Math.round(meta) : meta; despiece = metaD; }
@@ -373,8 +338,13 @@ export function crearEscena(lienzo: HTMLCanvasElement, op: Opciones) {
       if (Math.abs(giro) + Math.abs(inclina) < 0.002) { giro = inclina = 0; volver = false; } else sigue = true;
     } else if (!arrastre && Math.abs(vGiro) > 0.001) { giro += vGiro; vGiro *= Math.exp(-dt * 4); limitar(); sigue = true; }
     colocar();
-    if (visible) dibujar();
-    if (sigue && visible) pedir();
+    // En pantallas angostas los textos son opacos: sin un hueco a la vista no
+    // hay nada para dibujar.
+    if (ancho > 1040 || marcos.some(({ el, nombre }) => { if (nombre === "perfil") return false; const r = el.getBoundingClientRect(); return r.bottom > 0 && r.top < alto; })) dibujar();
+    seguido = sigue;
+    if (sigue) pedir();
+    // Quieta, la escena se dibuja una vez a resolución completa.
+    else if (calidad < 1) nitida = window.setTimeout(() => { renderer.setPixelRatio(densidad); dibujar(); nitida = -1; }, 180);
   }
 
   // ── Interacción ─────────────────────────────────────────────────────
@@ -382,7 +352,7 @@ export function crearEscena(lienzo: HTMLCanvasElement, op: Opciones) {
   const enApp = () => marcos[Math.round(recorrido)]?.nombre === "app";
   function limitar() {
     if (enApp()) { giro = Math.max(-0.6, Math.min(0.6, giro)); inclina = Math.max(-0.05, Math.min(0.4, inclina)); }
-    else { giro = Math.atan2(Math.sin(giro), Math.cos(giro)); inclina = Math.max(-0.15, Math.min(0.5, inclina)); }
+    else { giro = Math.max(-0.75, Math.min(0.75, giro)); inclina = Math.max(-0.08, Math.min(0.5, inclina)); }
   }
   const rayo = new THREE.Raycaster(), punto = new THREE.Vector2();
   function teclaEn(e: PointerEvent) {
@@ -392,7 +362,7 @@ export function crearEscena(lienzo: HTMLCanvasElement, op: Opciones) {
     return m.teclado.grupo.visible && t ? (t.object.userData.vista as number) : -1;
   }
   for (const { el, nombre } of marcos) {
-    if (nombre === "descarga") continue;
+    if (!["inicio", "piezas", "app"].includes(nombre)) continue;
     el.addEventListener("pointerdown", (e) => { arrastre = { x: e.clientX, y: e.clientY, movio: false }; volver = false; vGiro = 0; el.setPointerCapture(e.pointerId); });
     el.addEventListener("pointermove", (e) => {
       if (!arrastre) { el.style.cursor = teclaEn(e) >= 0 ? "pointer" : ""; return; }
@@ -426,8 +396,6 @@ export function crearEscena(lienzo: HTMLCanvasElement, op: Opciones) {
 
   return {
     lienzo, mostrarVista, ponerDisco, insertar, pedir,
-    /** Cuando una sección opaca tapa todo no hace falta dibujar. */
-    tapada(si: boolean) { visible = !si; if (visible) pedir(); },
     realzar(p: Pieza | null) {
       realzar(m.placa, p === "perfil" ? 0.42 : 0);
       realzar(m.disketera, p === "manager" ? 0.42 : 0);
@@ -435,7 +403,24 @@ export function crearEscena(lienzo: HTMLCanvasElement, op: Opciones) {
       pedir();
     },
     progreso(lineas: string[], avance: number) { texto.escribir(lineas, avance); pedir(); },
-    encender: () => animar(700, (k) => { pantalla.material.uniforms.encendido.value = k; }),
+    async encender() {
+      await animar(700, (k) => { pantalla.material.uniforms.encendido.value = k; });
+      // El letrero prende como un tubo: un amague y queda.
+      await animar(620, (k) => { corriente = k < 0.18 ? k * 3 : k < 0.4 ? 0.12 : suave((k - 0.4) / 0.6); });
+    },
+    /** Mueve el cabezal de la impresora mientras sale el papel. */
+    imprimir: (ms: number) => animar(ms, (k) => {
+      const c = cuarto.impresora, vueltas = Math.max(2, Math.round(ms / 260));
+      c.cabezal.position.x = k < 1 ? Math.sin(k * vueltas * Math.PI) * 2.3 : 0;
+      (c.luz.material as THREE.MeshBasicMaterial).color.setHex(k < 1 && Math.floor(k * vueltas * 2) % 2 ? 0xffb52e : 0x44f50a);
+    }),
+    /** Prende o apaga la lámpara; devuelve cómo quedó. */
+    alternarLampara() {
+      prendida = !prendida;
+      const de = lampara, a = prendida ? 1 : 0;
+      void animar(260, (k) => { lampara = mezcla(de, a, k); });
+      return prendida;
+    },
   };
 }
 export type Escena = ReturnType<typeof crearEscena>;

@@ -5,16 +5,16 @@
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <title>Chuli: método y app para trabajar con agentes de código</title>
   <meta name="description" content="Chuli le suma un método de trabajo a Codex, Claude Code y AGY CLI, y una app de escritorio para seguir lo que hacen. Descargala para Windows, Linux o macOS." />
-  <meta name="theme-color" content="#22643a" />
+  <meta name="theme-color" content="#12301f" />
   <meta property="og:title" content="Chuli" />
   <meta property="og:description" content="Un método de ingeniería para trabajar con agentes de código, y una app para seguir lo que hacen." />
   <meta property="og:type" content="website" />
   <link rel="icon" href="./icono.svg" type="image/svg+xml" />
-  <noscript><style>.con-escena, #carga, .solo-js, #vistas, .solo-teclado { display: none !important } .impresora { grid-template-columns: minmax(0, 1fr) !important } .hoja { min-height: 0 !important } #piezas { height: auto !important } .pegado { min-height: 0 !important }</style></noscript>
+  <noscript><style>.con-escena, #carga, .solo-js, #vistas { display: none !important } .salida { height: auto !important } #piezas { height: auto !important }</style></noscript>
 </head>
 <body>
   <a class="saltar" href="#descarga">Ir a la descarga</a>
-  <div id="fondo" aria-hidden="true"><canvas id="lienzo"></canvas></div>
+  <div id="fondo" aria-hidden="true"><canvas id="lienzo"></canvas><div id="velo"></div></div>
   <div id="rotulos" aria-hidden="true">
     <span id="rotulo-app">App</span><span id="rotulo-manager">Manager</span><span id="rotulo-perfil">Perfil</span>
   </div>
@@ -32,9 +32,8 @@
 
   <main>
     <section id="inicio">
-      <div class="marco" data-marco="inicio" tabindex="0" role="img" aria-label="Modelo 3D de la PC de Chuli con la app en su pantalla. Con las flechas izquierda y derecha podés girarlo.">
+      <div class="marco" data-marco="inicio" tabindex="0" role="img" aria-label="Habitación en 3D con la PC de Chuli, la app en su pantalla y el nombre en un letrero luminoso. Con las flechas izquierda y derecha podés girarla.">
         <img class="logo-plano" src="./chuli-logo.webp" width="1086" height="362" alt="" />
-        <p class="pista" aria-hidden="true">Arrastrá la PC para girarla</p>
         <div id="carga" hidden>
           <progress max="2" value="0" aria-label="Carga del modelo 3D"></progress>
           <p>Encendiendo la PC</p>
@@ -43,11 +42,12 @@
       <div class="inicio-texto">
         <h1>Seguí de cerca lo que hacen tus agentes de código</h1>
         <div>
-          <p>Chuli le suma un método de trabajo a Codex, Claude Code y AGY CLI, y una app de escritorio para ver qué hicieron, con qué pruebas y qué espera tu respuesta.</p>
+          <p>Un método de trabajo para Codex, Claude Code y AGY CLI, con una app para ver qué hicieron y qué espera tu respuesta.</p>
           <p class="accion">
             <a class="tecla principal" data-descargar="inicio" href="https://github.com/AlejoPalavecino/codex-engineering-harness/releases/download/v3.0.0/chuli-app_v3.0.0_windows_amd64.zip"><span>Descargar para Windows</span></a>
-            <small>Gratis y de código abierto, con licencia MIT.</small>
+            <button type="button" class="solo-escena" id="lampara" aria-pressed="true">Lámpara prendida</button>
           </p>
+          <small>Gratis y de código abierto, con licencia MIT.</small>
         </div>
       </div>
     </section>
@@ -56,13 +56,13 @@
       <div class="pegado">
         <div class="texto">
           <h2>Tres piezas que se instalan por separado</h2>
-          <p>Seguís usando el agente y la cuenta que ya tenés. Chuli agrega lo que le falta: entender qué querés, no irse de alcance, probar lo que hizo y dejar algo que puedas retomar mañana.</p>
+          <p>Seguís usando el agente y la cuenta que ya tenés. Elegís qué sumarle.</p>
           <ul class="piezas">
-            <li data-pieza="perfil"><h3>Perfil</h3><p>Es la placa: las reglas con las que trabaja tu agente. Trae seis especialistas y 25 skills que se instalan en tu cliente y se usan en cada sesión nueva.</p></li>
-            <li data-pieza="manager"><h3>Manager</h3><p>Es la disketera: instala, actualiza, verifica y revierte el perfil desde la terminal. Antes de cambiar algo te muestra el plan.</p></li>
-            <li data-pieza="app"><h3>App</h3><p>Es el monitor: muestra documentos, tableros, PR y decisiones de tus proyectos, y abre sesiones de agente. Es opcional.</p></li>
+            <li data-pieza="perfil"><h3>Perfil</h3><p>La placa: las reglas con las que trabaja tu agente, con seis especialistas y 25 skills.</p></li>
+            <li data-pieza="manager"><h3>Manager</h3><p>La disketera: instala, actualiza y revierte el perfil. Te muestra el plan antes de cambiar algo.</p></li>
+            <li data-pieza="app"><h3>App</h3><p>El monitor: documentos, tareas, PR y sesiones de tus proyectos. Es opcional.</p></li>
           </ul>
-          <p class="nota">Las decisiones y el seguimiento quedan en tu repositorio. Chuli no tiene servidor.</p>
+          <p class="nota">Todo queda en tu repositorio. Chuli no tiene servidor.</p>
         </div>
         <div class="marco con-escena" data-marco="piezas" aria-hidden="true"></div>
       </div>
@@ -71,7 +71,7 @@
     <section id="app">
       <div class="texto">
         <h2>Siete vistas de un mismo proyecto</h2>
-        <p>Elegí cuál querés ver.<span class="solo-teclado"> También podés apretar las teclas de función de la PC.</span></p>
+        <p>Elegí una y mirala en el monitor.</p>
         <div id="vistas" role="tablist" aria-label="Vistas de la app" aria-orientation="vertical">
           <button role="tab" id="t0" aria-controls="panel-vista" aria-selected="false" tabindex="-1" data-nombre="Documentos" data-captura="documentos" data-alt="Vista Documentos: el buscador encuentra mapa.md y lo muestra con su diagrama Mermaid dibujado."><b>Documentos</b><span>¿Qué dice la documentación?</span></button>
           <button role="tab" id="t1" aria-controls="panel-vista" aria-selected="true" data-nombre="Tableros" data-captura="tableros" data-alt="Vista Tableros: cada funcionalidad muestra cuántas tareas están hechas y si el validador del perfil la considera válida."><b>Tableros</b><span>¿Qué está hecho, qué falta y con qué evidencia?</span></button>
@@ -90,26 +90,28 @@
             <button type="button" class="tecla chica solo-js" id="ampliar">Ampliar la captura</button>
           </div>
           <p id="estado-vista" role="status"></p>
-          <p class="nota">Capturas de la app 3.0.0 con el repositorio de Chuli y datos de demostración: las decisiones, el diagrama, las etapas de Entornos y la sesión se prepararon para mostrarlas. GitHub muestra el proyecto público wails. Las seis primeras vistas son de sólo lectura; Sesiones abre cada agente en su propia copia de trabajo de Git.</p>
+          <p class="nota">Capturas de la app 3.0.0 con datos de demostración. La vista GitHub muestra el proyecto público wails.</p>
         </div>
       </div>
     </section>
 
-    <section id="como" class="plastico">
-      <div class="dentro">
+    <section id="como">
+      <div class="texto">
         <h2>Cada pedido recibe el proceso que necesita</h2>
-        <p class="bajada">Hablás con un orquestador que revisa el contexto y elige cuánto trabajo hace falta. Probá con un pedido y mirá qué ruta imprime.</p>
-        <div class="impresora">
-          <fieldset class="solo-js">
-            <legend>Quiero…</legend>
-            <label><input type="radio" name="pedido" checked /><span>Entender código</span></label>
-            <label><input type="radio" name="pedido" /><span>Corregir algo</span></label>
-            <label><input type="radio" name="pedido" /><span>Construir una función</span></label>
-            <label><input type="radio" name="pedido" /><span>Diseñar una pantalla</span></label>
-            <p id="estado-impresora" role="status"></p>
-          </fieldset>
+        <p>Una consulta no lleva los mismos pasos que una función nueva. Elegí un pedido e imprimí su recorrido.</p>
+        <fieldset class="solo-js pedidos">
+          <legend>Quiero…</legend>
+          <label><input type="radio" name="pedido" checked /><span>Entender código</span></label>
+          <label><input type="radio" name="pedido" /><span>Corregir algo</span></label>
+          <label><input type="radio" name="pedido" /><span>Construir una función</span></label>
+          <label><input type="radio" name="pedido" /><span>Diseñar una pantalla</span></label>
+        </fieldset>
+        <p id="estado-impresora" role="status"></p>
+        <p class="nota">Si hay un motivo concreto, suma especialistas en exploración, implementación, arquitectura, producto, pruebas o revisión. Al cerrar te dice qué cambió, cómo lo probó y qué quedó sin verificar.</p>
+      </div>
+      <div class="impresora">
+        <div class="salida">
           <div class="hoja" aria-live="polite">
-            <div id="cabezal" hidden aria-hidden="true"><i></i></div>
             <dl id="papel">
               <div><dt>Consulta</dt><dd>Lee y explica con referencias. No modifica nada.</dd></div>
               <div><dt>Cambio</dt><dd>Hace el cambio mínimo autorizado y lo comprueba.</dd></div>
@@ -117,25 +119,11 @@
             </dl>
           </div>
         </div>
-        <div class="reglas">
-          <p>El riesgo no depende del tamaño: <strong>una línea que toca permisos puede necesitar una revisión independiente.</strong></p>
-          <p>Terminado significa comprobado: <strong>el cierre dice qué cambió, cómo se probó y qué quedó sin verificar.</strong></p>
-        </div>
-        <h3>Los seis especialistas</h3>
-        <p class="bajada">El orquestador trabaja solo por defecto. Suma a uno cuando hay un motivo concreto.</p>
-        <dl class="especialistas">
-          <div><dt>Exploración</dt><dd>Hace falta un mapa del código para decidir.</dd></div>
-          <div><dt>Implementación</dt><dd>Hay partes independientes que pueden avanzar en paralelo.</dd></div>
-          <div><dt>Arquitectura</dt><dd>Queda abierta una decisión técnica costosa de revertir.</dd></div>
-          <div><dt>Producto</dt><dd>Hay un flujo nuevo o un rediseño sin experiencia acordada.</dd></div>
-          <div><dt>Pruebas</dt><dd>La aceptación debe escribirse sin ver la implementación.</dd></div>
-          <div><dt>Revisión</dt><dd>Se puede nombrar un riesgo: datos, permisos, contratos o concurrencia.</dd></div>
-        </dl>
+        <div class="marco con-escena" data-marco="como" aria-hidden="true"></div>
       </div>
     </section>
 
     <section id="descarga">
-      <div class="marco con-escena" data-marco="descarga" aria-hidden="true"></div>
       <div class="texto">
         <h2>Descargá Chuli App</h2>
         <p>Versión <span id="version">3.0.0, del 22 de diciembre de 2026</span>. <span id="estado-release" role="status"></span></p>
@@ -159,17 +147,19 @@
         </dl>
         <p><a id="ver-release" href="https://github.com/AlejoPalavecino/codex-engineering-harness/releases/latest">Ver todos los archivos y las notas de la versión</a></p>
       </div>
+      <div class="marco con-escena" data-marco="descarga" aria-hidden="true"></div>
     </section>
 
-    <section id="perfil" class="plastico">
-      <div class="dentro">
+    <section id="perfil">
+      <div class="marco con-escena" data-marco="perfil" aria-hidden="true"></div>
+      <div class="manual">
         <h2>Después, instalá el perfil en tu agente</h2>
-        <p class="bajada">La app muestra el trabajo; el perfil cambia cómo se hace. Necesitás Codex, Claude Code o AGY CLI, Python 3.11 o posterior y PowerShell (<code>pwsh</code> en Linux y macOS).</p>
+        <p class="bajada">Es lo que cambia cómo trabaja. Necesitás Codex, Claude Code o AGY CLI, Python 3.11 o posterior y PowerShell (<code>pwsh</code> en Linux y macOS).</p>
         <ol class="pasos">
           <li>
             <h3>Instalá el Manager</h3>
             <p>En Windows, descargá <a data-manager="ps1" href="https://github.com/AlejoPalavecino/codex-engineering-harness/releases/download/v3.0.0/install-chuli-windows.ps1">install-chuli-windows.ps1</a>, revisalo y ejecutalo desde esa carpeta. Sin <code>-Apply</code> sólo muestra qué haría.</p>
-            <div class="comando"><code>.\install-chuli-windows.ps1 -Apply</code><button type="button" class="tecla chica solo-js" data-copiar=".\install-chuli-windows.ps1 -Apply">Copiar</button></div>
+            <div class="comando"><code>.\install-chuli-windows.ps1 <span class="junto">-Apply</span></code><button type="button" class="tecla chica solo-js" data-copiar=".\install-chuli-windows.ps1 -Apply">Copiar</button></div>
             <p>En cualquier sistema con Go 1.26 o posterior:</p>
             <div class="comando"><code>go install github.com/AlejoPalavecino/codex-engineering-harness/v3/cmd/chuli@latest</code><button type="button" class="tecla chica solo-js" data-copiar="go install github.com/AlejoPalavecino/codex-engineering-harness/v3/cmd/chuli@latest">Copiar</button></div>
             <p>También podés bajar el ejecutable para <a data-manager="windows" href="https://github.com/AlejoPalavecino/codex-engineering-harness/releases/download/v3.0.0/chuli_v3.0.0_windows_amd64.zip">Windows</a>, <a data-manager="linux" href="https://github.com/AlejoPalavecino/codex-engineering-harness/releases/download/v3.0.0/chuli_v3.0.0_linux_amd64.tar.gz">Linux</a> o <a data-manager="darwin" href="https://github.com/AlejoPalavecino/codex-engineering-harness/releases/download/v3.0.0/chuli_v3.0.0_darwin_arm64.tar.gz">macOS</a>.</p>
@@ -191,7 +181,7 @@
 
   <footer>
     <p class="marca">Chuli</p>
-    <p>Estética de otra época. Decisiones y evidencia en tu proyecto.</p>
+    <p>Un método de trabajo y una app para tus agentes de código.</p>
     <nav aria-label="Recursos">
       <a href="https://github.com/AlejoPalavecino/codex-engineering-harness">Código</a>
       <a href="https://github.com/AlejoPalavecino/codex-engineering-harness/blob/main/docs/APP.md">Manual de la app</a>

@@ -133,13 +133,20 @@ for (const b of $$<HTMLButtonElement>("[data-copiar], #copiar-sha")) {
   });
 }
 
-iniciarImpresora(reducido);
+iniciarImpresora(reducido, (ms) => void escena?.imprimir(ms));
 
 // ── Piezas ──────────────────────────────────────────────────────────────
 for (const li of $$("[data-pieza]")) {
   li.addEventListener("pointerenter", () => escena?.realzar(li.dataset.pieza as Pieza));
   li.addEventListener("pointerleave", () => escena?.realzar(null));
 }
+
+// ── Lámpara ─────────────────────────────────────────────────────────────
+$("#lampara").addEventListener("click", (e) => {
+  const b = e.currentTarget as HTMLButtonElement, si = escena!.alternarLampara();
+  b.setAttribute("aria-pressed", String(si));
+  b.textContent = si ? "Lámpara prendida" : "Lámpara apagada";
+});
 
 // ── Encendido ───────────────────────────────────────────────────────────
 const carga = $("#carga"), barra = $<HTMLProgressElement>("#carga progress"), textoCarga = $("#carga p");
@@ -165,7 +172,7 @@ async function encender() {
     document.documentElement.classList.add("sin-3d");
     carga.hidden = true;
     const m = $("[data-marco=inicio]");
-    m.setAttribute("aria-label", "Logo de Chuli: una PC retro con el nombre en letras pixeladas");
+    m.setAttribute("aria-label", "Logo de Chuli: una PC retro con el nombre al lado");
     m.removeAttribute("tabindex");
     elegirVista(actual);
     return;
@@ -173,8 +180,6 @@ async function encender() {
   document.documentElement.classList.add("con-3d");
   carga.hidden = true;
   const e = escena;
-  new IntersectionObserver((es) => { for (const x of es) e.tapada(x.isIntersecting && x.intersectionRatio > 0 && x.boundingClientRect.top <= 0 && x.boundingClientRect.bottom >= innerHeight); },
-    { threshold: Array.from({ length: 41 }, (_, i) => i / 40) }).observe($("#como"));
   pintarDescarga();
 
   // Arranque: la barra del monitor mide las capturas que ya llegaron.

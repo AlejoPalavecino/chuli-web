@@ -16,34 +16,40 @@ const PEDIDOS: Pedido[] = [
     entrega: "La pantalla funcionando y lo que se verificó.", frena: "Publicarla siempre requiere tu autorización." },
 ];
 
-export function iniciarImpresora(reducido: () => boolean) {
-  const papel = document.querySelector<HTMLElement>("#papel")!, cabezal = document.querySelector<HTMLElement>("#cabezal")!, estado = document.querySelector<HTMLElement>("#estado-impresora")!;
+export function iniciarImpresora(reducido: () => boolean, alImprimir: (ms: number) => void) {
+  const papel = document.querySelector<HTMLElement>("#papel")!, hoja = document.querySelector<HTMLElement>(".hoja")!, estado = document.querySelector<HTMLElement>("#estado-impresora")!;
   const opciones = [...document.querySelectorAll<HTMLInputElement>("input[name=pedido]")];
-  let turno = 0;
-  async function imprimir(i: number, animado: boolean) {
-    const mio = ++turno, p = PEDIDOS[i];
+  let turno = 0, elegido = 0;
+  function escribir(p: Pedido) {
     const filas: [string, string][] = [["Pedido", p.pedido], ["Ruta", p.ruta], ...p.pasos.map((x, k) => [k ? "" : "Pasos", `${k + 1}. ${x}`] as [string, string]), ["Entrega", p.entrega], ["Límite", p.frena]];
     papel.replaceChildren(...filas.map(([t, v]) => {
       const f = document.createElement("div"), dt = document.createElement("dt"), dd = document.createElement("dd");
       dt.textContent = t; dd.textContent = v; f.append(dt, dd);
       return f;
     }));
-    if (!animado || reducido()) { cabezal.hidden = true; estado.textContent = ""; return; }
+    return filas;
+  }
+  // Reserva el alto del pedido más largo: así nada se corta ni salta al imprimir.
+  let anchoHoja = 0;
+  new ResizeObserver(() => {
+    if (hoja.clientWidth === anchoHoja) return;
+    anchoHoja = hoja.clientWidth;
+    const alto = Math.max(...PEDIDOS.map((p) => { escribir(p); return hoja.offsetHeight; }));
+    hoja.parentElement!.style.setProperty("--papel-alto", `${alto}px`);
+    escribir(PEDIDOS[elegido]);
+  }).observe(hoja);
+  async function imprimir(i: number, animado: boolean) {
+    const mio = ++turno;
+    elegido = i;
+    const filas = escribir(PEDIDOS[i]);
+    hoja.getAnimations().forEach((a) => a.cancel());
+    if (!animado || reducido()) { estado.className = estado.textContent = ""; return; }
     estado.className = "espera"; estado.textContent = "Imprimiendo";
-    cabezal.hidden = false;
-    const hijos = [...papel.children] as HTMLElement[];
-    hijos.forEach((h) => { h.style.clipPath = "inset(0 100% 0 0)"; });
-    for (const [k, h] of hijos.entries()) {
-      if (mio !== turno) return;
-      cabezal.style.transform = `translateY(${h.offsetTop + h.offsetHeight - 10}px)`;
-      const op = { duration: 150, easing: "steps(12)", fill: "forwards" as const };
-      const der = k % 2 === 0;
-      cabezal.firstElementChild!.animate([{ left: der ? "0%" : "92%" }, { left: der ? "92%" : "0%" }], op);
-      await h.animate([{ clipPath: der ? "inset(0 100% 0 0)" : "inset(0 0 0 100%)" }, { clipPath: "inset(0 0 0 0)" }], op).finished;
-      h.style.clipPath = "";
-      h.getAnimations().forEach((a) => a.cancel());
-    }
-    if (mio === turno) { cabezal.hidden = true; estado.className = ""; estado.textContent = ""; }
+    // El papel sale por la ranura renglón por renglón.
+    const renglones = filas.length * 2, ms = renglones * 95;
+    alImprimir(ms);
+    await hoja.animate([{ transform: "translateY(100%)" }, { transform: "none" }], { duration: ms, easing: `steps(${renglones})` }).finished.catch(() => {});
+    if (mio === turno) estado.className = estado.textContent = "";
   }
   opciones.forEach((o, i) => o.addEventListener("change", () => void imprimir(i, true)));
   void imprimir(Math.max(0, opciones.findIndex((o) => o.checked)), false);
