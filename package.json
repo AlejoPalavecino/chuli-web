@@ -1,0 +1,23 @@
+{
+  "name": "chuli-web",
+  "private": true,
+  "version": "1.0.0",
+  "type": "module",
+  "description": "Sitio web y punto de descarga de Chuli",
+  "scripts": {
+    "dev": "vite",
+    "build": "tsc --noEmit && vite build",
+    "preview": "vite preview",
+    "verificar": "node scripts/verificar-descargas.mjs"
+  },
+  "dependencies": {
+    "@fontsource-variable/archivo": "^5.3.1",
+    "@fontsource/jersey-10": "^5.3.1",
+    "three": "^0.188.0"
+  },
+  "devDependencies": {
+    "@types/three": "^0.188.0",
+    "typescript": "^7.1.2",
+    "vite": "^8.4.5"
+  }
+}
